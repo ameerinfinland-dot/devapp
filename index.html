@@ -6,19 +6,32 @@
   <title>Admin PIN Login</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
   <style>
-    body {
+    html, body {
       margin: 0;
-      font-family: "Poppins", sans-serif;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
       background: linear-gradient(135deg, #f9fbff, #eef2f7);
+      font-family: "Poppins", sans-serif;
+    }
+
+    .viewport {
+      width: 390px;
       height: 100vh;
       display: flex;
       justify-content: center;
       align-items: center;
-      overflow: hidden;
+      position: relative;
+      background: linear-gradient(135deg, #f9fbff, #eef2f7);
     }
 
     .app-container {
-      width: 390px;
+      width: 100%;
+      max-width: 390px;
       text-align: center;
       padding: 25px;
       background: #fff;
@@ -29,35 +42,19 @@
       z-index: 1;
     }
 
-    .app-container.blurred {
-      filter: blur(6px) brightness(0.8);
-    }
-
-    @keyframes slideUp {
-      from { transform: translateY(30px); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
-    }
+    .app-container.blurred { filter: blur(6px) brightness(0.8); }
 
     .avatar {
-      width: 80px;
-      height: 80px;
-      border-radius: 50%;
-      background: #f0f3f9;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      margin: 0 auto 15px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      width: 80px; height: 80px; border-radius: 50%;
+      background: #f0f3f9; display: flex; justify-content: center; align-items: center;
+      margin: 0 auto 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.08);
     }
-
     .avatar i { font-size: 32px; color: #007bff; }
 
     .app-title { font-size: 20px; font-weight: 600; margin-bottom: 5px; color: #222; }
     .subtitle { font-size: 14px; color: #555; margin-bottom: 20px; }
 
-    .pin-dots {
-      display: flex; justify-content: center; margin: 15px 0 25px; gap: 12px;
-    }
+    .pin-dots { display: flex; justify-content: center; margin: 15px 0 25px; gap: 12px; }
     .dot {
       width: 14px; height: 14px; border-radius: 50%;
       border: 2px solid #007bff; background: transparent;
@@ -86,25 +83,21 @@
     }
     .key:active { transform: scale(0.9); background: #e0e7f1; }
 
-    .link {
-      margin-top: 25px; font-size: 14px; color: #007bff;
-      cursor: pointer; display: inline-block; font-weight: 500;
-    }
+    .link { margin-top: 25px; font-size: 14px; color: #007bff; cursor: pointer; display: inline-block; font-weight: 500; }
 
-    /* Loader + Success */
     .loader, .success-check { display: none; margin: 15px auto; }
     .loader {
       border: 4px solid #f3f3f3; border-top: 4px solid #007bff;
-      border-radius: 50%; width: 35px; height: 35px;
-      animation: spin 1s linear infinite;
+      border-radius: 50%; width: 35px; height: 35px; animation: spin 1s linear infinite;
     }
     @keyframes spin { 100% { transform: rotate(360deg); } }
     .success-check { font-size: 30px; color: #28a745; animation: pop 0.5s ease forwards; }
     @keyframes pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
-    /* Modal Overlay */
+    /* Overlay constrained to viewport */
     .modal-overlay {
-      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+      width: 100%; max-width: 390px; margin: 0 auto;
       background: rgba(0,0,0,0.4); display: flex; justify-content: center; align-items: center;
       opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
       z-index: 10;
@@ -112,40 +105,32 @@
     .modal-overlay.show { opacity: 1; pointer-events: auto; }
 
     .modal {
-  width: 300px; background: #fff; border-radius: 20px;
-  padding: 25px; box-shadow: 0 10px 35px rgba(0,0,0,0.15);
-  text-align: center; transform: scale(0.8); opacity: 0;
-  transition: all 0.3s ease;
-}
-
-.modal-overlay.show .modal {
-  opacity: 1;
-  transform: scale(1);
-  animation: bounceIn 0.6s ease;
-}
-
+      width: 300px; background: #fff; border-radius: 20px;
+      padding: 25px; box-shadow: 0 10px 35px rgba(0,0,0,0.15);
+      text-align: center; transform: scale(0.8); opacity: 0;
+      transition: all 0.3s ease;
+    }
+    .modal-overlay.show .modal {
+      opacity: 1; transform: scale(1); animation: bounceIn 0.6s ease;
+    }
     @keyframes bounceIn {
       0% { transform: scale(0.8); opacity: 0; }
       60% { transform: scale(1.05); opacity: 1; }
       80% { transform: scale(0.97); }
       100% { transform: scale(1); }
     }
-
     .modal h3 {
       font-size: 20px; margin-bottom: 15px;
       background: linear-gradient(90deg, #00c6ff, #0072ff);
       -webkit-background-clip: text; -webkit-text-fill-color: transparent;
     }
 
-    /* Floating Labels */
-    .input-group {
-      position: relative; margin-bottom: 20px;
-    }
+    .input-group { position: relative; margin-bottom: 20px; }
     .input-group input {
       width: 100%; padding: 14px 12px; border-radius: 12px;
       border: 1.5px solid #ccc; font-size: 16px;
-      background: transparent; outline: none;
-      text-align: center; transition: border 0.3s, box-shadow 0.3s;
+      background: transparent; outline: none; text-align: center;
+      transition: border 0.3s, box-shadow 0.3s;
     }
     .input-group input:focus {
       border: 1.5px solid #007bff;
@@ -162,9 +147,7 @@
       background: #fff; padding: 0 4px; border-radius: 6px;
     }
 
-    .error-msg {
-      color: #ff4444; font-size: 13px; margin-bottom: 8px; display: none;
-    }
+    .error-msg { color: #ff4444; font-size: 13px; margin-bottom: 8px; display: none; }
 
     .actions { display: flex; justify-content: space-between; margin-top: 10px; }
     .btn-cancel, .btn-update {
@@ -181,58 +164,60 @@
   </style>
 </head>
 <body>
-  <div class="app-container" id="login-card">
-    <div class="avatar"><i class="bi bi-journal-text"></i></div>
-    <div class="app-title">Welcome Back!</div>
-    <div class="subtitle">Admin Access</div>
+  <div class="viewport">
+    <div class="app-container" id="login-card">
+      <div class="avatar"><i class="bi bi-journal-text"></i></div>
+      <div class="app-title">Welcome Back!</div>
+      <div class="subtitle">Admin Access</div>
 
-    <div class="pin-dots" id="pin-dots">
-      <div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      <div class="pin-dots" id="pin-dots">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      </div>
+
+      <div class="loader" id="loader"></div>
+      <div class="success-check" id="success-check"><i class="bi bi-check-circle-fill"></i></div>
+
+      <div class="keypad">
+        <button class="key" onclick="enterDigit(1)">1</button>
+        <button class="key" onclick="enterDigit(2)">2</button>
+        <button class="key" onclick="enterDigit(3)">3</button>
+        <button class="key" onclick="enterDigit(4)">4</button>
+        <button class="key" onclick="enterDigit(5)">5</button>
+        <button class="key" onclick="enterDigit(6)">6</button>
+        <button class="key" onclick="enterDigit(7)">7</button>
+        <button class="key" onclick="enterDigit(8)">8</button>
+        <button class="key" onclick="enterDigit(9)">9</button>
+        <div></div>
+        <button class="key" onclick="enterDigit(0)">0</button>
+        <button class="key" onclick="deleteDigit()"><i class="bi bi-x-lg"></i></button>
+      </div>
+
+      <div class="link" onclick="openModal()">Update PIN</div>
     </div>
 
-    <div class="loader" id="loader"></div>
-    <div class="success-check" id="success-check"><i class="bi bi-check-circle-fill"></i></div>
+    <!-- Modal locked to viewport -->
+    <div class="modal-overlay" id="modal-overlay">
+      <div class="modal">
+        <h3>Update PIN</h3>
+        <div class="error-msg" id="modal-error"></div>
 
-    <div class="keypad">
-      <button class="key" onclick="enterDigit(1)">1</button>
-      <button class="key" onclick="enterDigit(2)">2</button>
-      <button class="key" onclick="enterDigit(3)">3</button>
-      <button class="key" onclick="enterDigit(4)">4</button>
-      <button class="key" onclick="enterDigit(5)">5</button>
-      <button class="key" onclick="enterDigit(6)">6</button>
-      <button class="key" onclick="enterDigit(7)">7</button>
-      <button class="key" onclick="enterDigit(8)">8</button>
-      <button class="key" onclick="enterDigit(9)">9</button>
-      <div></div>
-      <button class="key" onclick="enterDigit(0)">0</button>
-      <button class="key" onclick="deleteDigit()"><i class="bi bi-x-lg"></i></button>
-    </div>
+        <div class="input-group">
+          <input type="password" id="current-pin" maxlength="4" placeholder=" " />
+          <label for="current-pin">Current PIN</label>
+        </div>
+        <div class="input-group">
+          <input type="password" id="new-pin" maxlength="4" placeholder=" " />
+          <label for="new-pin">New PIN</label>
+        </div>
+        <div class="input-group">
+          <input type="password" id="confirm-pin" maxlength="4" placeholder=" " />
+          <label for="confirm-pin">Confirm New PIN</label>
+        </div>
 
-    <div class="link" onclick="openModal()">Update PIN</div>
-  </div>
-
-  <!-- Modal -->
-  <div class="modal-overlay" id="modal-overlay">
-    <div class="modal">
-      <h3>Update PIN</h3>
-      <div class="error-msg" id="modal-error"></div>
-
-      <div class="input-group">
-        <input type="password" id="current-pin" maxlength="4" placeholder=" " />
-        <label for="current-pin">Current PIN</label>
-      </div>
-      <div class="input-group">
-        <input type="password" id="new-pin" maxlength="4" placeholder=" " />
-        <label for="new-pin">New PIN</label>
-      </div>
-      <div class="input-group">
-        <input type="password" id="confirm-pin" maxlength="4" placeholder=" " />
-        <label for="confirm-pin">Confirm New PIN</label>
-      </div>
-
-      <div class="actions">
-        <button class="btn-cancel" onclick="closeModal()">Cancel</button>
-        <button class="btn-update" onclick="updatePIN()">Update</button>
+        <div class="actions">
+          <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+          <button class="btn-update" onclick="updatePIN()">Update</button>
+        </div>
       </div>
     </div>
   </div>
@@ -241,7 +226,6 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
     import { getFirestore, doc, getDoc, updateDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
-    // Firebase Config
     const firebaseConfig = {
       apiKey: "AIzaSyDU4a1C4Khmx9LhRSvSbrNIFmARF9H2fR4",
       authDomain: "devapps-6b299.firebaseapp.com",
