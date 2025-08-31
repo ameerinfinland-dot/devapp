@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin PIN Login</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body {
+      margin: 0;
+      font-family: "Poppins", sans-serif;
+      background: linear-gradient(135deg, #f9fbff, #eef2f7);
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .app-container {
+      width: 390px;
+      text-align: center;
+      padding: 25px;
+      background: #fff;
+      border-radius: 22px;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+      transition: filter 0.4s ease;
+      position: relative;
+      z-index: 1;
+    }
+
+    .app-container.blurred {
+      filter: blur(6px) brightness(0.8);
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(30px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .avatar {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      background: #f0f3f9;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin: 0 auto 15px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+
+    .avatar i { font-size: 32px; color: #007bff; }
+
+    .app-title { font-size: 20px; font-weight: 600; margin-bottom: 5px; color: #222; }
+    .subtitle { font-size: 14px; color: #555; margin-bottom: 20px; }
+
+    .pin-dots {
+      display: flex; justify-content: center; margin: 15px 0 25px; gap: 12px;
+    }
+    .dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 2px solid #007bff; background: transparent;
+      transition: background 0.3s, border-color 0.3s;
+    }
+    .dot.filled { background: #007bff; }
+    .pin-dots.error { animation: shake 0.4s; }
+    .pin-dots.error .dot { border-color: #dc3545; }
+    .pin-dots.success .dot { background: #28a745 !important; border-color: #28a745; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-10px); }
+      40%, 80% { transform: translateX(10px); }
+    }
+
+    .keypad {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 18px; max-width: 280px; margin: 0 auto;
+    }
+    .key {
+      background: #f1f4fa; border: none; border-radius: 50%;
+      width: 70px; height: 70px; font-size: 22px; color: #333;
+      cursor: pointer; transition: transform 0.15s, background 0.2s;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.08);
+    }
+    .key:active { transform: scale(0.9); background: #e0e7f1; }
+
+    .link {
+      margin-top: 25px; font-size: 14px; color: #007bff;
+      cursor: pointer; display: inline-block; font-weight: 500;
+    }
+
+    /* Loader + Success */
+    .loader, .success-check { display: none; margin: 15px auto; }
+    .loader {
+      border: 4px solid #f3f3f3; border-top: 4px solid #007bff;
+      border-radius: 50%; width: 35px; height: 35px;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+    .success-check { font-size: 30px; color: #28a745; animation: pop 0.5s ease forwards; }
+    @keyframes pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    /* Modal Overlay */
+    .modal-overlay {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.4); display: flex; justify-content: center; align-items: center;
+      opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+      z-index: 10;
+    }
+    .modal-overlay.show { opacity: 1; pointer-events: auto; }
+
+    .modal {
+  width: 300px; background: #fff; border-radius: 20px;
+  padding: 25px; box-shadow: 0 10px 35px rgba(0,0,0,0.15);
+  text-align: center; transform: scale(0.8); opacity: 0;
+  transition: all 0.3s ease;
+}
+
+.modal-overlay.show .modal {
+  opacity: 1;
+  transform: scale(1);
+  animation: bounceIn 0.6s ease;
+}
+
+    @keyframes bounceIn {
+      0% { transform: scale(0.8); opacity: 0; }
+      60% { transform: scale(1.05); opacity: 1; }
+      80% { transform: scale(0.97); }
+      100% { transform: scale(1); }
+    }
+
+    .modal h3 {
+      font-size: 20px; margin-bottom: 15px;
+      background: linear-gradient(90deg, #00c6ff, #0072ff);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+
+    /* Floating Labels */
+    .input-group {
+      position: relative; margin-bottom: 20px;
+    }
+    .input-group input {
+      width: 100%; padding: 14px 12px; border-radius: 12px;
+      border: 1.5px solid #ccc; font-size: 16px;
+      background: transparent; outline: none;
+      text-align: center; transition: border 0.3s, box-shadow 0.3s;
+    }
+    .input-group input:focus {
+      border: 1.5px solid #007bff;
+      box-shadow: 0 0 6px rgba(0,123,255,0.3);
+    }
+    .input-group label {
+      position: absolute; top: 50%; left: 12px;
+      transform: translateY(-50%); font-size: 15px; color: #888;
+      pointer-events: none; transition: 0.3s ease all;
+    }
+    .input-group input:focus + label,
+    .input-group input:not(:placeholder-shown) + label {
+      top: -8px; left: 8px; font-size: 12px; color: #007bff;
+      background: #fff; padding: 0 4px; border-radius: 6px;
+    }
+
+    .error-msg {
+      color: #ff4444; font-size: 13px; margin-bottom: 8px; display: none;
+    }
+
+    .actions { display: flex; justify-content: space-between; margin-top: 10px; }
+    .btn-cancel, .btn-update {
+      flex: 1; padding: 12px; border: none; border-radius: 10px;
+      font-weight: 600; cursor: pointer; margin: 0 5px; transition: all 0.25s;
+    }
+    .btn-cancel { background: #f0f0f0; color: #333; }
+    .btn-cancel:hover { background: #e2e2e2; }
+    .btn-update {
+      background: linear-gradient(135deg, #00c6ff, #0072ff);
+      color: #fff; box-shadow: 0 5px 12px rgba(0,114,255,0.4);
+    }
+    .btn-update:hover { background: linear-gradient(135deg, #0072ff, #0052cc); }
+  </style>
+</head>
+<body>
+  <div class="app-container" id="login-card">
+    <div class="avatar"><i class="bi bi-journal-text"></i></div>
+    <div class="app-title">Welcome Back!</div>
+    <div class="subtitle">Admin Access</div>
+
+    <div class="pin-dots" id="pin-dots">
+      <div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div>
+    </div>
+
+    <div class="loader" id="loader"></div>
+    <div class="success-check" id="success-check"><i class="bi bi-check-circle-fill"></i></div>
+
+    <div class="keypad">
+      <button class="key" onclick="enterDigit(1)">1</button>
+      <button class="key" onclick="enterDigit(2)">2</button>
+      <button class="key" onclick="enterDigit(3)">3</button>
+      <button class="key" onclick="enterDigit(4)">4</button>
+      <button class="key" onclick="enterDigit(5)">5</button>
+      <button class="key" onclick="enterDigit(6)">6</button>
+      <button class="key" onclick="enterDigit(7)">7</button>
+      <button class="key" onclick="enterDigit(8)">8</button>
+      <button class="key" onclick="enterDigit(9)">9</button>
+      <div></div>
+      <button class="key" onclick="enterDigit(0)">0</button>
+      <button class="key" onclick="deleteDigit()"><i class="bi bi-x-lg"></i></button>
+    </div>
+
+    <div class="link" onclick="openModal()">Update PIN</div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal-overlay" id="modal-overlay">
+    <div class="modal">
+      <h3>Update PIN</h3>
+      <div class="error-msg" id="modal-error"></div>
+
+      <div class="input-group">
+        <input type="password" id="current-pin" maxlength="4" placeholder=" " />
+        <label for="current-pin">Current PIN</label>
+      </div>
+      <div class="input-group">
+        <input type="password" id="new-pin" maxlength="4" placeholder=" " />
+        <label for="new-pin">New PIN</label>
+      </div>
+      <div class="input-group">
+        <input type="password" id="confirm-pin" maxlength="4" placeholder=" " />
+        <label for="confirm-pin">Confirm New PIN</label>
+      </div>
+
+      <div class="actions">
+        <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+        <button class="btn-update" onclick="updatePIN()">Update</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, doc, getDoc, updateDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    // Firebase Config
+    const firebaseConfig = {
+      apiKey: "AIzaSyDU4a1C4Khmx9LhRSvSbrNIFmARF9H2fR4",
+      authDomain: "devapps-6b299.firebaseapp.com",
+      projectId: "devapps-6b299",
+      storageBucket: "devapps-6b299.firebasestorage.app",
+      messagingSenderId: "489855190541",
+      appId: "1:489855190541:web:e620acb730118021297744",
+      measurementId: "G-ZCLHY0Q5Z0"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    let enteredPIN = "";
+
+    async function getPIN() {
+      const docRef = doc(db, "admin", "credentials");
+      const snap = await getDoc(docRef);
+      if (snap.exists()) return snap.data().pin;
+      await setDoc(docRef, { pin: "0000" });
+      return "0000";
+    }
+
+    async function checkPIN() {
+      const pinDots = document.getElementById("pin-dots");
+      const loader = document.getElementById("loader");
+      const successCheck = document.getElementById("success-check");
+
+      loader.style.display = "block";
+      const currentPIN = await getPIN();
+      setTimeout(() => {
+        loader.style.display = "none";
+        if (enteredPIN === currentPIN) {
+          pinDots.classList.add("success");
+          successCheck.style.display = "block";
+          setTimeout(() => { window.location.href = "dash.html"; }, 1200);
+        } else {
+          pinDots.classList.add("error");
+          setTimeout(() => pinDots.classList.remove("error"), 600);
+          enteredPIN = ""; updateDots();
+        }
+      }, 800);
+    }
+
+    function updateDots() {
+      document.querySelectorAll(".dot").forEach((dot, i) =>
+        dot.classList.toggle("filled", i < enteredPIN.length)
+      );
+    }
+
+    window.enterDigit = function(num) {
+      if (enteredPIN.length < 4) { enteredPIN += num; updateDots(); }
+      if (enteredPIN.length === 4) checkPIN();
+    };
+    window.deleteDigit = function() { enteredPIN = enteredPIN.slice(0, -1); updateDots(); };
+
+    window.openModal = function() {
+      document.getElementById("modal-overlay").classList.add("show");
+      document.getElementById("login-card").classList.add("blurred");
+    };
+    window.closeModal = function() {
+      document.getElementById("modal-overlay").classList.remove("show");
+      document.getElementById("login-card").classList.remove("blurred");
+    };
+
+    window.updatePIN = async function() {
+      const current = document.getElementById("current-pin").value.trim();
+      const newPIN = document.getElementById("new-pin").value.trim();
+      const confirmPIN = document.getElementById("confirm-pin").value.trim();
+      const modalError = document.getElementById("modal-error");
+      const docRef = doc(db, "admin", "credentials");
+      const snap = await getDoc(docRef);
+      const currentPIN = snap.exists() ? snap.data().pin : "0000";
+
+      modalError.style.display = "none";
+
+      if (current !== currentPIN) { modalError.innerText = "Current PIN is incorrect."; modalError.style.display = "block"; return; }
+      if (newPIN.length !== 4 || confirmPIN.length !== 4) { modalError.innerText = "PIN must be 4 digits."; modalError.style.display = "block"; return; }
+      if (newPIN !== confirmPIN) { modalError.innerText = "New PINs do not match."; modalError.style.display = "block"; return; }
+
+      await updateDoc(docRef, { pin: newPIN });
+      modalError.style.color = "#28a745"; modalError.innerText = "PIN updated successfully!"; modalError.style.display = "block";
+      setTimeout(() => closeModal(), 1000);
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin Dashboard</title>
+
+  <!-- Icons + Charts + Firebase + Export libs -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+
+  <style>
+    body{margin:0;font-family:"Poppins",sans-serif;background:linear-gradient(135deg,#eef2f7,#dfe7f3);display:flex;justify-content:center;align-items:center;height:100vh;overflow:hidden}
+    .app-container{width:390px;height:100%;max-height:100vh;background:#f9fbff;border-radius:20px;box-shadow:0 10px 25px rgba(0,0,0,.12);display:flex;overflow:hidden;transition:filter .25s ease}
+    .app-container.blurred{filter:brightness(.95)}
+    .sidebar{width:70px;background:#fff;display:flex;flex-direction:column;align-items:center;padding:20px 0;border-right:1px solid #eee;box-shadow:2px 0 8px rgba(0,0,0,.05)}
+    .sidebar {
+  width: 90px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 0;
+  border-right: 1px solid #eee;
+  box-shadow: 2px 0 8px rgba(0,0,0,.05);
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 16px 0;
+  cursor: pointer;
+  padding: 10px 6px;
+  border-radius: 12px;
+  transition: all .25s ease;
+  color: #9aa0a6;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.nav-item i {
+  font-size: 22px;
+  margin-bottom: 6px;
+}
+
+.nav-item.active {
+  color: #007bff;
+  background: rgba(0,123,255,.1);
+}
+
+.nav-item:hover {
+  background: rgba(0,123,255,.15);
+  color: #0056b3;
+}
+
+    .main{flex:1;display:flex;flex-direction:column;padding:15px;overflow-y:auto;scrollbar-width:none}
+    .main::-webkit-scrollbar{display:none}
+    .topbar{display:flex;align-items:center;background:#fff;padding:10px 15px;border-radius:50px;box-shadow:0 4px 10px rgba(0,0,0,.08);margin-bottom:20px}
+    .topbar input{flex:1;border:none;outline:none;font-size:15px;padding:8px;background:transparent}
+    .topbar i{color:#6c757d;font-size:18px}
+    .section-title{font-size:18px;font-weight:600;margin:10px 0;color:#333}
+    .cards{display:grid;grid-template-columns:1fr;gap:15px}
+    .card{background:rgba(255,255,255,.95);border-radius:16px;padding:15px;box-shadow:0 8px 20px rgba(0,0,0,.08);backdrop-filter:blur(8px);transition:transform .2s ease}
+    .card.clickable{cursor:pointer}
+    .card:hover{transform:translateY(-3px)}
+    .card h4{font-size:16px;margin:0 0 8px;color:#222}
+    .card small{color:#666;display:block;margin-bottom:8px}
+    .meta-row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+    .status{font-weight:600;font-size:14px;text-transform:capitalize}
+    .status.active{color:#28a745}.status.deactivated{color:#dc3545}
+    .chart-container{background:#fff;border-radius:16px;box-shadow:0 6px 15px rgba(0,0,0,.08);padding:15px;margin-top:20px}
+    .section{display:none}.section.active{display:block}
+
+    /* Glass modals */
+    .overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;justify-content:center;align-items:center;padding:16px;z-index:50}
+    .overlay.show{display:flex}
+    .sheet{width:360px;max-height:80vh;background:rgba(255,255,255,.92);border-radius:20px;padding:16px 16px 20px;box-shadow:0 10px 30px rgba(0,0,0,.25);backdrop-filter:blur(10px);overflow-y:auto;animation:sheetIn .28s ease}
+    @keyframes sheetIn{from{transform:translateY(12px);opacity:0}to{transform:translateY(0);opacity:1}}
+    .sheet-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+    .sheet-title{font-weight:600;font-size:16px;color:#222}
+    .icon-btn{border:none;background:transparent;cursor:pointer;font-size:20px;color:#69707a}
+    .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:6px 10px;border-radius:999px;background:#eef2ff;color:#3b5bfd}
+    .badge.red{background:#ffeef0;color:#d61b3c}
+    .muted{color:#6c7680;font-size:12px}
+
+    .sub-card{border-radius:14px;background:#fff;box-shadow:0 6px 14px rgba(0,0,0,.06);padding:12px;margin-bottom:10px;cursor:pointer;transition:transform .15s ease}
+    .sub-card:hover{transform:translateY(-2px)}
+    .sub-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .sub-head .left{display:flex;align-items:center;gap:8px}
+    .pill{font-size:11px;padding:4px 8px;border-radius:999px;background:#f1f5f9;color:#334155}
+    .kv{display:grid;grid-template-columns:1fr 1.2fr;gap:6px 10px;font-size:14px;margin:8px 0}
+    .kv .k{color:#6b7280}.kv .v{color:#111827}
+    .btn{border:none;outline:none;cursor:pointer;padding:10px 14px;border-radius:12px;font-weight:600}
+    .btn-primary{background:#007bff;color:#fff}.btn-danger{background:#dc3545;color:#fff}.btn-light{background:#f1f5f9;color:#111}
+    .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:rgba(17,24,39,.92);color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:60;opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease}
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(-4px)}
+
+    /* Export panel */
+    .export-panel{margin-top:14px;background:rgba(255,255,255,.95);border-radius:16px;box-shadow:0 8px 20px rgba(0,0,0,.08);padding:12px;display:none;animation:panelIn .25s ease}
+    .export-panel.show{display:block}
+    @keyframes panelIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+    .export-row{display:grid;grid-template-columns:1fr;gap:10px}
+    .ms{position:relative}
+    .ms-control{display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px;box-shadow:0 2px 6px rgba(0,0,0,.04);cursor:pointer}
+    .ms-control .label{font-size:13px;color:#374151}
+    .ms-control .count{font-size:12px;color:#6b7280}
+    .ms-options{position:relative;margin-top:8px;border:1px solid #e5e7eb;border-radius:12px;background:#fff;box-shadow:0 8px 20px rgba(0,0,0,.08);max-height:180px;overflow:auto;display:none}
+    .ms.open .ms-options{display:block}
+    .ms-options .opt{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #f3f4f6}
+    .ms-options .opt:last-child{border-bottom:none}
+    .ms-actions{display:flex;gap:8px;margin-top:8px}
+    .chip{display:inline-flex;align-items:center;gap:6px;background:#eef2ff;color:#3b5bfd;padding:6px 10px;border-radius:999px;font-size:12px}
+    .export-actions{display:flex;gap:10px;margin-top:10px}
+    .divider{height:1px;background:#f0f2f6;margin:8px 0}
+    .search-sheet {
+  width:100%;height:100%;
+  background:rgba(255,255,255,.95);
+  backdrop-filter:blur(14px);
+  padding:20px;
+  border-radius:0;
+  animation:slideDown .3s ease;
+  overflow-y:auto;
+}
+@keyframes slideDown {
+  from { transform:translateY(-20px); opacity:0; }
+  to { transform:translateY(0); opacity:1; }
+}
+.search-header { display:flex;align-items:center;gap:10px;margin-bottom:15px; }
+.search-header input {
+  flex:1;padding:12px 16px;border-radius:30px;
+  border:none;font-size:16px;box-shadow:0 4px 12px rgba(0,0,0,.1);
+}
+.search-results .group { margin-bottom:20px; }
+.search-results .group h4 { margin:0 0 8px;font-size:15px;color:#555; }
+.search-item {
+  padding:10px 12px;border-radius:12px;
+  background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.06);
+  margin-bottom:8px;cursor:pointer;transition:all .2s ease;
+}
+.search-item:hover { transform:translateY(-2px); }
+
+  </style>
+</head>
+<body>
+  <div class="app-container" id="app">
+    <div class="sidebar">
+  <div class="nav-item active" onclick="showSection('overview', this)">
+    <i class="bi bi-speedometer2"></i>
+    <span>Overview</span>
+  </div>
+  <div class="nav-item" onclick="showSection('collectors', this)">
+    <i class="bi bi-people"></i>
+    <span>Collectors</span>
+  </div>
+  <div class="nav-item" onclick="showSection('analytics', this)">
+    <i class="bi bi-bar-chart"></i>
+    <span>Analytics</span>
+  </div>
+  <div class="nav-item" onclick="showSection('export', this)">
+    <i class="bi bi-file-earmark-arrow-down"></i>
+    <span>Export</span>
+  </div>
+  <div class="nav-item" onclick="logout()">
+    <i class="bi bi-box-arrow-right"></i>
+    <span>Logout</span>
+  </div>
+</div>
+
+
+    <div class="main">
+      <div class="topbar">
+  <span style="flex:1;font-weight:600;">Dashboard</span>
+  <i class="bi bi-search" style="font-size:20px;cursor:pointer;" onclick="openSearch()"></i>
+</div>
+
+
+      <!-- Overview -->
+      <div id="overview" class="section active">
+        <div class="section-title">Overview</div>
+        <div class="cards" id="overview-cards"></div>
+      </div>
+
+      <!-- Collectors -->
+      <div id="collectors" class="section">
+        <div class="section-title">Collectors</div>
+        <div class="cards" id="collectors-list"></div>
+      </div>
+
+      <!-- Analytics -->
+      <div id="analytics" class="section">
+        <div class="section-title">Analytics</div>
+        <div class="chart-container"><canvas id="weeklyChart" height="200"></canvas></div>
+        <div class="chart-container"><canvas id="monthlyChart" height="200"></canvas></div>
+      </div>
+
+      <!-- Export -->
+      <div id="export" class="section">
+        <div class="section-title">Export Data</div>
+        <div class="export-actions">
+          <button class="btn btn-light" onclick="selectExportMode('pdf')"><i class="bi bi-filetype-pdf"></i> Export PDF</button>
+          <button class="btn btn-light" onclick="selectExportMode('excel')"><i class="bi bi-filetype-xls"></i> Export Excel</button>
+        </div>
+
+        <div id="exportPanel" class="export-panel">
+          <div class="section-title" style="margin:2px 0 8px;">Filters</div>
+          <div class="export-row">
+            <div class="ms" id="msCollectors">
+              <div class="ms-control" onclick="toggleMS('msCollectors')">
+                <span class="label"><i class="bi bi-people"></i> Collectors</span>
+                <span class="count" id="countCollectors">0 selected</span>
+              </div>
+              <div class="ms-options" id="optsCollectors"></div>
+            </div>
+
+            <div class="ms" id="msWards">
+              <div class="ms-control" onclick="toggleMS('msWards')">
+                <span class="label"><i class="bi bi-building"></i> Wards</span>
+                <span class="count" id="countWards">0 selected</span>
+              </div>
+              <div class="ms-options" id="optsWards"></div>
+            </div>
+
+            <div class="ms" id="msLGAs">
+              <div class="ms-control" onclick="toggleMS('msLGAs')">
+                <span class="label"><i class="bi bi-geo-alt"></i> LGAs</span>
+                <span class="count" id="countLGAs">0 selected</span>
+              </div>
+              <div class="ms-options" id="optsLGAs"></div>
+            </div>
+
+            <div class="ms" id="msHospitals">
+              <div class="ms-control" onclick="toggleMS('msHospitals')">
+                <span class="label"><i class="bi bi-hospital"></i> Hospitals</span>
+                <span class="count" id="countHospitals">0 selected</span>
+              </div>
+              <div class="ms-options" id="optsHospitals"></div>
+            </div>
+
+            <div class="ms" id="msEducation">
+              <div class="ms-control" onclick="toggleMS('msEducation')">
+                <span class="label"><i class="bi bi-mortarboard"></i> Education</span>
+                <span class="count" id="countEducation">0 selected</span>
+              </div>
+              <div class="ms-options" id="optsEducation"></div>
+            </div>
+
+            <div class="ms" id="msCause">
+              <div class="ms-control" onclick="toggleMS('msCause')">
+                <span class="label"><i class="bi bi-activity"></i> Cause of Death</span>
+                <span class="count" id="countCause">0 selected</span>
+              </div>
+              <div class="ms-options" id="optsCause"></div>
+            </div>
+
+            <div class="ms" id="msTimeOfDeath">
+              <div class="ms-control" onclick="toggleMS('msTimeOfDeath')">
+                <span class="label"><i class="bi bi-clock-history"></i> Time of Death</span>
+                <span class="count" id="countTimeOfDeath">0 selected</span>
+              </div>
+              <div class="ms-options" id="optsTimeOfDeath"></div>
+            </div>
+
+            <div class="ms" id="msDoctorAttended">
+              <div class="ms-control" onclick="toggleMS('msDoctorAttended')">
+                <span class="label"><i class="bi bi-person-vcard"></i> Doctor Attended</span>
+                <span class="count" id="countDoctorAttended">0 selected</span>
+              </div>
+              <div class="ms-options" id="optsDoctorAttended"></div>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="ms-actions">
+            <button class="btn btn-light" onclick="clearFilters()"><i class="bi bi-x-circle"></i> Clear</button>
+            <button class="btn btn-primary" onclick="exportAll()"><i class="bi bi-cloud-download"></i> Export All</button>
+            <button class="btn btn-primary" onclick="generateExport()"><i class="bi bi-magic"></i> Generate</button>
+          </div>
+
+          <div id="selectedChips" style="margin-top:8px;"></div>
+        </div>
+      </div>
+
+  <!-- Collector Profile Modal -->
+  <div class="overlay" id="collectorOverlay" onclick="overlayBgClick(event,'collectorOverlay')">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-header">
+        <div>
+          <div class="sheet-title" id="collectorTitle"></div>
+          <div class="muted" id="collectorCodeText"></div>
+        </div>
+        <button class="icon-btn" onclick="closeCollectorModal()"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+        <span id="collectorStatusBadge" class="badge"><i class="bi bi-person-badge"></i><span>Active</span></span>
+        <span class="muted" id="collectorMeta"></span>
+      </div>
+      <div class="kv">
+        <div class="k">State</div><div class="v" id="collectorState"></div>
+        <div class="k">LGA</div><div class="v" id="collectorLGA"></div>
+        <div class="k">Phone</div><div class="v" id="collectorPhone"></div>
+      </div>
+      <button id="toggleStatusBtn" class="btn" style="width:100%;margin:6px 0 14px;"></button>
+      <div class="section-title" style="margin:2px 0 8px;">Submissions</div>
+      <div id="submissionsList"></div>
+    </div>
+  </div>
+
+  <!-- Submission Details Modal -->
+  <div class="overlay" id="submissionOverlay" onclick="overlayBgClick(event,'submissionOverlay')">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-header">
+        <div>
+          <div class="sheet-title"><i class="bi bi-clipboard2-pulse"></i> Submission Details</div>
+          <div class="muted" id="submissionDateMeta"></div>
+        </div>
+        <button class="icon-btn" onclick="closeSubmissionModal()"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div class="kv">
+        <div class="k">Name of Deceased</div><div class="v" id="v_nameOfDeceased"></div>
+        <div class="k">LGA</div><div class="v" id="v_lga"></div>
+        <div class="k">Ward</div><div class="v" id="v_ward"></div>
+        <div class="k">Quarters/Community</div><div class="v" id="v_quarters"></div>
+        <div class="k">Age</div><div class="v" id="v_age"></div>
+        <div class="k">Parity</div><div class="v" id="v_parity"></div>
+        <div class="k">Education</div><div class="v" id="v_education"></div>
+        <div class="k">Hospital</div><div class="v" id="v_hospitals"></div>
+        <div class="k">Admission</div><div class="v" id="v_admission"></div>
+        <div class="k">Cause of Death</div><div class="v" id="v_causeOfDeath"></div>
+        <div class="k">Time of Death</div><div class="v" id="v_timeOfDeath"></div>
+        <div class="k">Doctor Attended</div><div class="v" id="v_doctorAttended"></div>
+      </div>
+    </div>
+  </div>
+
+<!-- Global Search Drawer -->
+<div class="overlay" id="searchOverlay" onclick="overlayBgClick(event,'searchOverlay')">
+  <div class="search-sheet" role="dialog" aria-modal="true">
+    <div class="search-header">
+      <input type="text" id="globalSearchInput" placeholder="Search everything..." oninput="performGlobalSearch(this.value)">
+      <button class="icon-btn" onclick="closeSearch()"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="search-results" id="searchResults"></div>
+  </div>
+</div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // Firebase
+    const firebaseConfig = {
+      apiKey: "AIzaSyDU4a1C4Khmx9LhRSvSbrNIFmARF9H2fR4",
+      authDomain: "devapps-6b299.firebaseapp.com",
+      projectId: "devapps-6b299",
+      storageBucket: "devapps-6b299.firebasestorage.app",
+      messagingSenderId: "489855190541",
+      appId: "1:489855190541:web:e620acb730118021297744",
+      measurementId: "G-ZCLHY0Q5Z0"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    const app = document.getElementById('app');
+    const toastEl = document.getElementById('toast');
+    function showToast(msg){ toastEl.textContent = msg; toastEl.classList.add('show'); setTimeout(()=>toastEl.classList.remove('show'), 1600); }
+
+    // Data caches
+    let collectorsCache = [];
+    let submissionsCache = [];
+    let collectorByCode = {};
+
+    // Load
+    window.addEventListener('DOMContentLoaded', async () => {
+      await loadAllData();
+      renderOverview();
+      renderCollectors();
+      renderAnalytics();
+      buildExportFilters(); // prebuild options
+    });
+
+    async function loadAllData(){
+      const [cSnap, sSnap] = await Promise.all([
+        db.collection('collectors').get(),
+        db.collection('submissions').get()
+      ]);
+      collectorsCache = cSnap.docs.map(d => ({ id:d.id, ...d.data() }));
+      submissionsCache = sSnap.docs.map(d => ({ id:d.id, ...d.data() }));
+      collectorByCode = {};
+      collectorsCache.forEach(c => { collectorByCode[c.collectorCode || c.id] = c; });
+    }
+    function openSearch(){
+  document.getElementById('searchOverlay').classList.add('show');
+  app.classList.add('blurred');
+  document.getElementById('globalSearchInput').focus();
+}
+function closeSearch(){
+  document.getElementById('searchOverlay').classList.remove('show');
+  app.classList.remove('blurred');
+}
+
+function performGlobalSearch(q){
+  q = q.trim().toLowerCase();
+  const results = document.getElementById('searchResults');
+  if(!q){ results.innerHTML = ''; return; }
+
+  // Collectors
+  const cMatches = collectorsCache.filter(c =>
+    (c.firstName + ' ' + c.lastName).toLowerCase().includes(q) ||
+    (c.collectorCode||'').toLowerCase().includes(q) ||
+    (c.status||'').toLowerCase().includes(q)
+  );
+
+  // Submissions
+  const sMatches = submissionsCache.filter(s =>
+    (s.nameOfDeceased||'').toLowerCase().includes(q) ||
+    (s.hospitals||'').toLowerCase().includes(q) ||
+    (s.causeOfDeath||'').toLowerCase().includes(q)
+  );
+
+  // Wards / LGAs
+  const wardMatches = [...new Set(submissionsCache.map(s=>s.ward).filter(w=>w && w.toLowerCase().includes(q)))];
+  const lgaMatches = [...new Set(submissionsCache.map(s=>s.lga).filter(l=>l && l.toLowerCase().includes(q)))];
+
+  results.innerHTML = `
+    ${renderGroup('Collectors', cMatches.map(c=>`<div class="search-item"><b>${c.firstName||''} ${c.lastName||''}</b> (${c.collectorCode}) - ${c.status||'active'}</div>`))}
+    ${renderGroup('Submissions', sMatches.map(s=>`<div class="search-item"><b>${s.nameOfDeceased||'—'}</b> - ${s.hospitals||'—'} (${formatDT(s.admission,s.createdAt)})</div>`))}
+    ${renderGroup('Wards', wardMatches.map(w=>`<div class="search-item">${w}</div>`))}
+    ${renderGroup('LGAs', lgaMatches.map(l=>`<div class="search-item">${l}</div>`))}
+  `;
+}
+function renderGroup(title, items){
+  if(!items.length) return '';
+  return `<div class="group"><h4>${title}</h4>${items.join('')}</div>`;
+}
+
+
+    // Sections
+    function showSection(id, el){
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      document.querySelectorAll('.sidebar i').forEach(i => i.classList.remove('active'));
+      el.classList.add('active');
+      if(id==='export'){ openExportPanelIfMode(); }
+    }
+    function logout(){ window.location.href = "index.html"; }
+
+    // Overview
+    function renderOverview(){
+      const totalCollectors = collectorsCache.length;
+      const activeCollectors = collectorsCache.filter(c => c.status === 'active').length;
+      const totalSubmissions = submissionsCache.length;
+      const todayStr = new Date().toDateString();
+      const todays = submissionsCache.filter(s=>{
+        const t = s.createdAt?.toDate ? s.createdAt.toDate() : (s.dateSubmitted?.toDate ? s.dateSubmitted.toDate() : null);
+        return t && t.toDateString()===todayStr;
+      }).length;
+
+      document.getElementById('overview-cards').innerHTML = `
+        <div class="card"><h4>${totalCollectors}</h4><small>Total Collectors</small></div>
+        <div class="card"><h4 style="color:#28a745">${activeCollectors}</h4><small>Active Collectors</small></div>
+        <div class="card"><h4>${totalSubmissions}</h4><small>Total Submissions</small></div>
+        <div class="card"><h4>${todays}</h4><small>Today's Submissions</small></div>
+      `;
+    }
+
+    // Collectors
+    function renderCollectors(list = collectorsCache){
+      const container = document.getElementById('collectors-list');
+      container.innerHTML = '';
+      list.forEach(c=>{
+        const code = c.collectorCode || c.id;
+        const subCount = submissionsCache.filter(s => s.collectorCode === code).length;
+        const statusClass = (c.status==='active')?'active':'deactivated';
+        const card = document.createElement('div');
+        card.className = 'card clickable';
+        card.innerHTML = `
+          <h4>${c.firstName||''} ${c.lastName||''}</h4>
+          <small>ID: ${code}</small>
+          <div class="meta-row">
+            <span class="status ${statusClass}">${c.status||'active'}</span>
+            <small>No. of Submissions: ${subCount}</small>
+          </div>
+        `;
+        card.onclick = () => openCollectorModal(c);
+        container.appendChild(card);
+      });
+    }
+    function filterCollectors(q){
+      const val = q.trim().toLowerCase();
+      if(!val) return renderCollectors();
+      const filtered = collectorsCache.filter(c =>
+        (c.firstName + ' ' + c.lastName).toLowerCase().includes(val) ||
+        (c.collectorCode||'').toLowerCase().includes(val) ||
+        (c.state||'').toLowerCase().includes(val) ||
+        (c.lga||'').toLowerCase().includes(val) ||
+        (c.phone||'').toLowerCase().includes(val)
+      );
+      renderCollectors(filtered);
+    }
+
+    // Collector Modal
+    function overlayBgClick(e, id){ if(e.target.classList.contains('overlay')) document.getElementById(id).classList.remove('show'), app.classList.remove('blurred'); }
+    function openCollectorModal(c){
+      const code = c.collectorCode || c.id;
+      const subs = submissionsCache
+        .filter(s => s.collectorCode === code)
+        .sort((a,b)=>{
+          const ad = (a.createdAt?.toDate?.() || a.dateSubmitted?.toDate?.() || new Date(a.admission||0));
+          const bd = (b.createdAt?.toDate?.() || b.dateSubmitted?.toDate?.() || new Date(b.admission||0));
+          return bd - ad;
+        });
+
+      document.getElementById('collectorTitle').textContent = `${c.firstName||''} ${c.lastName||''}`.trim();
+      document.getElementById('collectorCodeText').textContent = code;
+      const badge = document.getElementById('collectorStatusBadge');
+      badge.className = 'badge' + (c.status==='active'?'':' red');
+      badge.innerHTML = `<i class="bi bi-person-badge"></i><span>${c.status||'active'}</span>`;
+      document.getElementById('collectorMeta').textContent = `${subs.length} submissions`;
+      document.getElementById('collectorState').textContent = c.state||'—';
+      document.getElementById('collectorLGA').textContent = c.lga||'—';
+      document.getElementById('collectorPhone').textContent = c.phone||'—';
+
+      const toggleBtn = document.getElementById('toggleStatusBtn');
+      const active = c.status==='active';
+      toggleBtn.className = 'btn ' + (active?'btn-danger':'btn-primary');
+      toggleBtn.textContent = active ? 'Deactivate Collector' : 'Activate Collector';
+      toggleBtn.onclick = async ()=>{
+        const newStatus = active?'deactivated':'active';
+        await db.collection('collectors').doc(c.id).update({ status:newStatus });
+        showToast(`Collector ${newStatus}`);
+        await loadAllData();
+        renderOverview(); renderCollectors();
+        closeCollectorModal();
+      };
+
+      const list = document.getElementById('submissionsList');
+      list.innerHTML = subs.map(s=>{
+        const d = (s.createdAt?.toDate?.() || s.dateSubmitted?.toDate?.() || new Date(s.admission||Date.now()));
+        const dateStr = isNaN(d)?'—':d.toDateString();
+        const hospital = s.hospitals || '—';
+        const cause = s.causeOfDeath || '—';
+        const payload = JSON.stringify(JSON.stringify(s));
+        return `
+          <div class="sub-card" onclick='openSubmissionModal(${payload})'>
+            <div class="sub-head">
+              <div class="left"><i class="bi bi-calendar-event"></i><div>${dateStr}</div></div>
+              <span class="pill"><i class="bi bi-hospital"></i> ${hospital}</span>
+            </div>
+            <div class="muted" style="margin-top:6px;"><i class="bi bi-activity"></i> ${cause}</div>
+          </div>
+        `;
+      }).join('') || `<div class="muted">No submissions yet.</div>`;
+
+      document.getElementById('collectorOverlay').classList.add('show');
+      app.classList.add('blurred');
+    }
+    function closeCollectorModal(){ document.getElementById('collectorOverlay').classList.remove('show'); app.classList.remove('blurred'); }
+
+    // Submission Modal
+    function openSubmissionModal(serialized){
+      const s = JSON.parse(serialized);
+      const d = (s.createdAt?.toDate?.() || s.dateSubmitted?.toDate?.() || new Date(s.admission||Date.now()));
+      document.getElementById('submissionDateMeta').textContent = isNaN(d)?'':d.toDateString();
+
+      setText('v_nameOfDeceased', s.nameOfDeceased);
+      setText('v_lga', s.lga); setText('v_ward', s.ward); setText('v_quarters', s.quarters);
+      setText('v_age', s.age); setText('v_parity', s.parity); setText('v_education', s.education);
+      setText('v_hospitals', s.hospitals);
+      setText('v_admission', formatDT(s.admission, s.createdAt));
+      setText('v_causeOfDeath', s.causeOfDeath || s.otherCause || '—');
+      setText('v_timeOfDeath', s.timeOfDeath);
+      setText('v_doctorAttended', s.doctorAttended);
+
+      document.getElementById('submissionOverlay').classList.add('show');
+    }
+    function closeSubmissionModal(){ document.getElementById('submissionOverlay').classList.remove('show'); }
+    function setText(id, v){ document.getElementById(id).textContent = (v===undefined||v===null||v==='')?'—':v; }
+    function formatDT(admission, createdAt){
+      try{
+        if (admission && typeof admission === 'string') return admission;
+        const d = createdAt?.toDate?.() || (admission ? new Date(admission) : null);
+        return d ? d.toLocaleString() : '—';
+      }catch(e){ return '—'; }
+    }
+
+    // Analytics
+    function renderAnalytics(){
+      const now = new Date();
+      const weekly = [0,0,0,0,0,0,0]; // Sun..Sat
+      submissionsCache.forEach(s=>{
+        const d = (s.createdAt?.toDate?.() || s.dateSubmitted?.toDate?.() || new Date(s.admission||0));
+        if (isNaN(d)) return;
+        const diff = (now - d)/(1000*60*60*24);
+        if(diff>=0 && diff<7){ weekly[d.getDay()]++; }
+      });
+      const weeklyCtx = document.getElementById('weeklyChart');
+      if (weeklyCtx){
+        new Chart(weeklyCtx,{type:'line',data:{labels:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],datasets:[{data:weekly,borderColor:'#007bff',backgroundColor:'rgba(0,123,255,.1)',fill:true,tension:.4,borderWidth:2,pointRadius:3}]},options:{plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+      }
+
+      const monthly = Array(12).fill(0);
+      submissionsCache.forEach(s=>{
+        const d = (s.createdAt?.toDate?.() || s.dateSubmitted?.toDate?.() || new Date(s.admission||0));
+        if (isNaN(d)) return;
+        monthly[d.getMonth()]++;
+      });
+      const monthlyCtx = document.getElementById('monthlyChart');
+      if (monthlyCtx){
+        new Chart(monthlyCtx,{type:'bar',data:{labels:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],datasets:[{data:monthly,backgroundColor:'rgba(40,167,69,.85)',borderRadius:6}]},options:{plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+      }
+    }
+
+    /* =========================
+       EXPORT SYSTEM
+       ========================= */
+    let exportMode = null; // 'pdf' | 'excel'
+    const filterState = {
+      collectors: new Set(),
+      wards: new Set(),
+      lgas: new Set(),
+      hospitals: new Set(),
+      education: new Set(),
+      cause: new Set(),
+      timeOfDeath: new Set(),
+      doctorAttended: new Set()
+    };
+
+    function selectExportMode(mode){
+      exportMode = mode;
+      openExportPanelIfMode();
+      showToast(mode==='pdf' ? 'PDF selected' : 'Excel selected');
+    }
+    function openExportPanelIfMode(){
+      const panel = document.getElementById('exportPanel');
+      if (!panel) return;
+      if (exportMode){ panel.classList.add('show'); buildExportFilters(); }
+      else panel.classList.remove('show');
+    }
+
+    function uniq(values){
+      return [...new Set(values.filter(v=>v!==undefined && v!==null && v!==''))].sort((a,b)=>String(a).localeCompare(String(b)));
+    }
+    function buildExportFilters(){
+      // Build unique lists from data
+      const allWards = uniq(submissionsCache.map(s=>s.ward));
+      const allLGAs = uniq(submissionsCache.map(s=>s.lga));
+      const allHospitals = uniq(submissionsCache.map(s=>s.hospitals));
+      const allEdu = uniq(submissionsCache.map(s=>s.education));
+      const allCause = uniq(submissionsCache.map(s=>s.causeOfDeath || s.otherCause));
+      const allTime = uniq(submissionsCache.map(s=>s.timeOfDeath));
+      const allDoc = uniq(submissionsCache.map(s=>s.doctorAttended));
+      const allCollectors = collectorsCache.map(c=>({ code:(c.collectorCode||c.id), name:`${c.firstName||''} ${c.lastName||''}`.trim() }));
+
+      renderMS('Collectors','optsCollectors','countCollectors', 'collectors', allCollectors.map(c=>({k:c.code, v:`${c.name} (${c.code})`})));
+      renderMS('Wards','optsWards','countWards', 'wards', allWards.map(w=>({k:w,v:w})));
+      renderMS('LGAs','optsLGAs','countLGAs', 'lgas', allLGAs.map(x=>({k:x,v:x})));
+      renderMS('Hospitals','optsHospitals','countHospitals', 'hospitals', allHospitals.map(x=>({k:x,v:x})));
+      renderMS('Education','optsEducation','countEducation', 'education', allEdu.map(x=>({k:x,v:x})));
+      renderMS('Cause of Death','optsCause','countCause', 'cause', allCause.map(x=>({k:x,v:x})));
+      renderMS('Time of Death','optsTimeOfDeath','countTimeOfDeath', 'timeOfDeath', allTime.map(x=>({k:x,v:x})));
+      renderMS('Doctor Attended','optsDoctorAttended','countDoctorAttended', 'doctorAttended', allDoc.map(x=>({k:x,v:x})));
+      drawChips();
+    }
+
+    function renderMS(label, optsId, countId, key, items){
+      const el = document.getElementById(optsId);
+      const selected = filterState[key];
+      const rows = items.map(obj=>{
+        const checked = selected.has(obj.k) ? 'checked' : '';
+        return `<label class="opt"><input type="checkbox" ${checked} onchange="onMSChange('${key}', '${encodeURIComponent(String(obj.k))}', this.checked)" /> <span>${obj.v}</span></label>`;
+      }).join('') || `<div class="opt"><span class="muted">No options</span></div>`;
+      el.innerHTML = rows;
+      document.getElementById(countId).textContent = `${selected.size} selected`;
+    }
+
+    function onMSChange(key, encVal, checked){
+      const val = decodeURIComponent(encVal);
+      const set = filterState[key];
+      if (checked) set.add(val); else set.delete(val);
+      buildExportFilters(); // refresh counts & chips
+    }
+
+    function toggleMS(id){
+      const box = document.getElementById(id);
+      const open = box.classList.contains('open');
+      document.querySelectorAll('.ms').forEach(ms => ms.classList.remove('open'));
+      if (!open) box.classList.add('open');
+    }
+    document.addEventListener('click', (e)=>{
+      if (!e.target.closest('.ms')) document.querySelectorAll('.ms').forEach(ms=>ms.classList.remove('open'));
+    });
+
+    function clearFilters(){
+      Object.keys(filterState).forEach(k => filterState[k].clear());
+      buildExportFilters();
+      showToast('Filters cleared');
+    }
+    function drawChips(){
+      const wrap = document.getElementById('selectedChips');
+      const chips = [];
+      Object.entries(filterState).forEach(([k,set])=>{
+        set.forEach(v=>{
+          chips.push(`<span class="chip"><i class="bi bi-filter"></i> ${v}</span>`);
+        });
+      });
+      wrap.innerHTML = chips.join(' ');
+    }
+
+    function exportAll(){
+      const rows = buildRows(submissionsCache);
+      doExport(rows);
+    }
+    function generateExport(){
+      const rows = applyFilters();
+      doExport(rows);
+    }
+
+    function applyFilters(){
+      return submissionsCache.filter(s=>{
+        const checks = [
+          matchSet(filterState.collectors, s.collectorCode),
+          matchSet(filterState.wards, s.ward),
+          matchSet(filterState.lgas, s.lga),
+          matchSet(filterState.hospitals, s.hospitals),
+          matchSet(filterState.education, s.education),
+          matchSet(filterState.cause, (s.causeOfDeath||s.otherCause)),
+          matchSet(filterState.timeOfDeath, s.timeOfDeath),
+          matchSet(filterState.doctorAttended, s.doctorAttended)
+        ];
+        return checks.every(Boolean);
+      });
+    }
+    function matchSet(set, value){ return set.size===0 || set.has(value||''); }
+
+    function buildRows(list){
+      return list.map(s=>{
+        const d = (s.createdAt?.toDate?.() || s.dateSubmitted?.toDate?.() || new Date(s.admission||0));
+        const code = s.collectorCode || '';
+        const c = collectorByCode[code]||{};
+        const name = `${c.firstName||''} ${c.lastName||''}`.trim();
+        return {
+          Date: isNaN(d)?'':fmtDate(d),
+          Collector: name,
+          CollectorCode: code,
+          NameOfDeceased: s.nameOfDeceased||'',
+          LGA: s.lga||'',
+          Ward: s.ward||'',
+          Quarters: s.quarters||'',
+          Age: s.age||'',
+          Parity: s.parity||'',
+          Education: s.education||'',
+          Hospital: s.hospitals||'',
+          Admission: formatDT(s.admission, s.createdAt),
+          CauseOfDeath: (s.causeOfDeath||s.otherCause||''),
+          TimeOfDeath: s.timeOfDeath||'',
+          DoctorAttended: s.doctorAttended||''
+        };
+      });
+    }
+    function fmtDate(d){ try{ return d.toISOString().slice(0,10);}catch(e){return '';} }
+
+    async function doExport(rows){
+      if (!rows.length){ showToast('No data to export'); return; }
+      if (exportMode==='excel'){ exportExcel(rows); }
+      else { exportPDF(rows); }
+    }
+
+    function exportExcel(rows){
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(rows);
+      XLSX.utils.book_append_sheet(wb, ws, "Submissions");
+      const fileName = `submissions_${Date.now()}.xlsx`;
+
+      // Browser download
+      XLSX.writeFile(wb, fileName);
+
+      // Cordova (optional path) – will fallback if plugin not present
+      if (window.cordova && window.resolveLocalFileSystemURL){
+        tryWriteCordova(XLSX.write(wb,{bookType:'xlsx',type:'array'}), fileName, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      }
+      showToast('Excel exported');
+    }
+
+    function exportPDF(rows){
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({orientation:'landscape', unit:'pt', format:'a4'});
+      const cols = Object.keys(rows[0]);
+      const data = rows.map(r => cols.map(k => r[k]));
+
+      doc.setFontSize(12);
+      doc.text('Maternal Death Submissions', 40, 40);
+      doc.autoTable({
+        startY: 60,
+        head: [cols],
+        body: data,
+        styles: { fontSize: 8, cellPadding: 3, overflow:'linebreak' },
+        headStyles: { fillColor: [0,123,255] },
+        didDrawPage: (d) => { doc.setFontSize(9); doc.text(`Generated: ${new Date().toLocaleString()}`, 40, doc.internal.pageSize.getHeight()-20); }
+      });
+
+      const fileName = `submissions_${Date.now()}.pdf`;
+      doc.save(fileName);
+
+      // Cordova write fallback (gets Blob)
+      if (window.cordova && window.resolveLocalFileSystemURL){
+        const blob = doc.output('blob');
+        tryWriteCordova(blob, fileName, 'application/pdf');
+      }
+      showToast('PDF exported');
+    }
+
+    // Cordova file write (best-effort)
+    function tryWriteCordova(data, fileName, mime){
+      try{
+        const blob = (data instanceof Blob) ? data : new Blob([data], {type:mime});
+        window.resolveLocalFileSystemURL(cordova.file.externalDataDirectory, function(dir){
+          dir.getFile(fileName, {create:true}, function(file){
+            file.createWriter(function(writer){ writer.write(blob); showToast('Saved to device'); });
+          });
+        });
+      }catch(e){ /* ignore, browser path already handled */ }
+    }
+  </script>
+</body>
+</html>
